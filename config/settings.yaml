@@ -54,4 +54,4 @@ alerts:
 dashboard:
   # Chỉ bật khi đã cài Cloudflare Access cho trang (chỉ email của bạn vào được).
   # false: dashboard chỉ có dữ liệu scouting chung, không có đội của bạn và gợi ý transfer.
-  include_my_team: false
+  include_my_team: true
