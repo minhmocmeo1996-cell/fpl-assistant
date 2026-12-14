@@ -73,5 +73,5 @@ DB lưu ở nhánh `data` (`fpl.sqlite.gz` + `exports/brief.json`, `exports/play
 
 - Mã nguồn tĩnh trong `site/` (không CDN, mobile-first, có dark mode): Scouting, Lịch FDR, Đội tôi.
 - Xem thử cục bộ: `python -m fpl daily` (hoặc `bash scripts/db_sync.sh pull`) → `python scripts/build_site.py` → `python -m http.server -d dist`.
-- Site được khoá bằng mật khẩu (`functions/_middleware.js`, HTTP Basic Auth trên Pages Functions, miễn phí): đặt secret `DASH_PASSWORD` trong Cloudflare Pages → Settings → Variables and Secrets. Chưa đặt thì site trả 503 (khoá hẳn).
-- `dashboard.include_my_team: false` (mặc định): không đưa đội và gợi ý lên web. Chỉ bật `true` **sau khi** đã kiểm tra khoá mật khẩu hoạt động.
+- Site công khai (không khoá). Không có token, chat_id hay manager_id trên web. Muốn khoá lại: khôi phục `functions/_middleware.js` từ lịch sử git (Basic Auth, secret `DASH_PASSWORD`).
+- `dashboard.include_my_team: false` (mặc định): không đưa đội và gợi ý lên web. Bật `true` thì đội, bank, chip và gợi ý của bạn hiện công khai trên web.
