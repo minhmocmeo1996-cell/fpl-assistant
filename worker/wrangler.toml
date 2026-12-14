@@ -1,0 +1,11 @@
+name = "fpl-bot"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+DATA_BASE = "https://fpl-assistant.pages.dev/data"
+
+# Secret (đặt qua workflow deploy_bot.yml, không ghi vào đây):
+#   WEBHOOK_SECRET – suy ra từ token bot, Telegram gửi kèm mỗi request
+#   CHAT_ID        – chat_id của bạn

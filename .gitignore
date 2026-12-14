@@ -8,3 +8,5 @@ data/
 exports/
 dist/
 *.egg-info/
+node_modules/
+.wrangler/
