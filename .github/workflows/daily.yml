@@ -50,6 +50,9 @@ jobs:
           path: data/fpl.sqlite
           retention-days: 7
           if-no-files-found: ignore
+      - name: Kiểm tra chất lượng dữ liệu
+        if: ${{ !cancelled() }}
+        run: python scripts/db_report.py
       - name: Thống kê
         if: ${{ !cancelled() }}
         run: |

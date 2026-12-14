@@ -48,6 +48,8 @@ jobs:
         run: |
           python -m fpl status | tee status.json
           { echo '```json'; cat status.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Kiểm tra chất lượng dữ liệu
+        run: python scripts/db_report.py
       - uses: actions/upload-artifact@v4
         with:
           name: fpl-db-live-test
