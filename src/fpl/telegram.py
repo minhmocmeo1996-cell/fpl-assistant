@@ -48,12 +48,14 @@ class Telegram:
         ok = True
         for part in split_message(text):
             try:
-                r = self.session.post(
-                    f"https://api.telegram.org/bot{self.token}/sendMessage",
-                    data={"chat_id": self.chat_id, "text": part, "parse_mode": "HTML",
-                          "disable_web_page_preview": "true"},
-                    timeout=30,
-                )
+                data = {"chat_id": self.chat_id, "text": part, "parse_mode": "HTML",
+                        "disable_web_page_preview": "true"}
+                url = f"https://api.telegram.org/bot{self.token}/sendMessage"
+                r = self.session.post(url, data=data, timeout=30)
+                if r.status_code == 400:
+                    # HTML không hợp lệ (vd văn bản do Claude viết): gửi lại dạng chữ thường.
+                    data.pop("parse_mode")
+                    r = self.session.post(url, data=data, timeout=30)
                 good = r.status_code == 200 and r.json().get("ok", False)
             except requests.RequestException as e:
                 log.error("Telegram lỗi mạng: %s", type(e).__name__)

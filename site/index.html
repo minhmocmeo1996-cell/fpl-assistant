@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0f172a">
+  <title>FPL Assistant</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="top-row">
+      <h1>FPL Assistant</h1>
+      <span id="gw-badge" class="badge"></span>
+    </div>
+    <p id="deadline" class="muted"></p>
+    <nav class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="scout">Scouting</button>
+      <button role="tab" aria-selected="false" data-tab="fdr">Lịch FDR</button>
+      <button role="tab" aria-selected="false" data-tab="team" id="tab-team-btn" hidden>Đội tôi</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="tab-scout" role="tabpanel">
+      <div class="filters">
+        <div class="chips" id="pos-chips" role="group" aria-label="Vị trí">
+          <button data-pos="" aria-pressed="true">Tất cả</button>
+          <button data-pos="GKP" aria-pressed="false">GKP</button>
+          <button data-pos="DEF" aria-pressed="false">DEF</button>
+          <button data-pos="MID" aria-pressed="false">MID</button>
+          <button data-pos="FWD" aria-pressed="false">FWD</button>
+        </div>
+        <div class="filter-row">
+          <label class="field">
+            <span>Tìm</span>
+            <input id="search" type="search" placeholder="Tên hoặc đội" autocomplete="off">
+          </label>
+          <label class="field narrow">
+            <span>Giá tối đa</span>
+            <select id="max-price"></select>
+          </label>
+          <label class="field narrow">
+            <span>Sắp xếp</span>
+            <select id="sort">
+              <option value="xp_h">xP 5 GW</option>
+              <option value="xp_next">xP GW tới</option>
+              <option value="value">xP 5 GW / giá</option>
+              <option value="now_cost">Giá</option>
+              <option value="selected_by_percent">% sở hữu</option>
+              <option value="xg90">xG / 90</option>
+              <option value="xa90">xA / 90</option>
+            </select>
+          </label>
+        </div>
+        <label class="check"><input type="checkbox" id="only-fit" checked> Ẩn cầu thủ chấn thương / không đá</label>
+      </div>
+      <p id="count" class="muted small"></p>
+      <ol id="player-list" class="list"></ol>
+      <button id="more" class="more" hidden>Xem thêm</button>
+    </section>
+
+    <section id="tab-fdr" role="tabpanel" hidden>
+      <div class="chips" id="fdr-mode" role="group" aria-label="Loại FDR">
+        <button data-mode="fdr_attack" aria-pressed="true">Tấn công</button>
+        <button data-mode="fdr_defence" aria-pressed="false">Phòng ngự</button>
+      </div>
+      <p class="muted small">1 = dễ, 5 = khó. Sắp xếp theo độ khó trung bình 5 GW. (H) sân nhà, (a) sân khách.
+        Tấn công: đối thủ thủng nhiều không (cho MID/FWD). Phòng ngự: đối thủ ghi nhiều không (cho GKP/DEF).</p>
+      <div class="fdr-wrap"><table id="fdr-table" class="fdr"></table></div>
+      <div class="legend" aria-hidden="true">
+        <span class="f1">1</span><span class="f2">2</span><span class="f3">3</span><span class="f4">4</span><span class="f5">5</span>
+      </div>
+    </section>
+
+    <section id="tab-team" role="tabpanel" hidden></section>
+  </main>
+
+  <dialog id="detail" aria-labelledby="d-name">
+    <form method="dialog" class="sheet">
+      <div class="sheet-head">
+        <div>
+          <h2 id="d-name"></h2>
+          <p id="d-sub" class="muted"></p>
+        </div>
+        <button class="close" aria-label="Đóng">✕</button>
+      </div>
+      <div id="d-body"></div>
+    </form>
+  </dialog>
+
+  <footer class="muted small" id="footer"></footer>
+  <script src="app.js"></script>
+</body>
+</html>

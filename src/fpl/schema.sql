@@ -321,6 +321,17 @@ CREATE TABLE IF NOT EXISTS alert_outbox (
   sent_at TEXT
 );
 
+-- Việc cho tác vụ Claude định kỳ (B7). Claude viết bản tin vào outbox/<task_id>.md trên nhánh claude/outbox.
+CREATE TABLE IF NOT EXISTS claude_tasks (
+  task_id TEXT PRIMARY KEY,      -- vd 2026-27-gw16-pre_deadline
+  type TEXT,                     -- pre_deadline / post_gw / midweek
+  gw INTEGER,
+  created_at TEXT,
+  expires_at TEXT,
+  reason TEXT,
+  done_at TEXT
+);
+
 -- ---------- Vận hành ----------
 CREATE TABLE IF NOT EXISTS job_state (
   job TEXT NOT NULL,

@@ -150,3 +150,23 @@ def test_outbox_respects_quiet_hours_but_not_for_deadline():
     morning = datetime(2026, 12, 15, 1, 0, tzinfo=timezone.utc)
     assert flush_outbox(conn, tg, morning, s) == 1 and tg.sent[-1] == "tin thường"
     assert flush_outbox(conn, tg, morning, s) == 0
+
+
+# ---------- hàng đợi Claude ----------
+def test_claude_queue_add_pending_deliver(tmp_path):
+    from fpl import claude_queue as cq
+
+    conn = db.connect(":memory:")
+    now = datetime(2026, 12, 18, 2, 20, tzinfo=timezone.utc)
+    later = datetime(2026, 12, 19, 11, 0, tzinfo=timezone.utc)
+    assert cq.add_task(conn, "2026-27", "pre_deadline", 16, now, later)
+    assert not cq.add_task(conn, "2026-27", "pre_deadline", 16, now, later)
+    assert [t["task_id"] for t in cq.pending(conn, now)] == ["2026-27-gw16-pre_deadline"]
+    assert cq.pending(conn, later) == []  # hết hạn ở deadline
+
+    (tmp_path / "2026-27-gw16-pre_deadline.md").write_text("🤖 <b>Claude</b>", encoding="utf-8")
+    (tmp_path / "la.md").write_text("không thuộc việc nào", encoding="utf-8")
+    assert cq.deliver_outbox(conn, tmp_path) == ["2026-27-gw16-pre_deadline"]
+    assert cq.deliver_outbox(conn, tmp_path) == []
+    assert cq.pending(conn, now) == []
+    assert conn.execute("SELECT COUNT(*) FROM alert_outbox WHERE key LIKE 'claude:%'").fetchone()[0] == 1

@@ -49,3 +49,9 @@ alerts:
   deadline_alert_window_h: [1, 3]
   bulletin_window_h: [12, 40] # bản tin dạng mẫu gửi khi deadline còn trong khoảng này (lúc chạy daily)
   price_trend_threshold: 0.03 # net transfers vòng này / số người sở hữu
+
+# ---------- B8: Dashboard ----------
+dashboard:
+  # Chỉ bật khi đã cài Cloudflare Access cho trang (chỉ email của bạn vào được).
+  # false: dashboard chỉ có dữ liệu scouting chung, không có đội của bạn và gợi ý transfer.
+  include_my_team: false

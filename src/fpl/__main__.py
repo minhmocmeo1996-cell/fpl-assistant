@@ -37,6 +37,8 @@ def main(argv: list[str] | None = None) -> int:
     gw = sub.add_parser("gw", help="Ingest các GW đã xong mà chưa xử lý (lần đầu = backfill)")
     gw.add_argument("--force", action="store_true", help="Chạy lại element-summary dù không có GW mới")
     sub.add_parser("status", help="In thống kê DB")
+    so = sub.add_parser("send-outbox", help="Gửi bản tin Claude trong thư mục outbox qua Telegram")
+    so.add_argument("--dir", required=True)
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -45,6 +47,19 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "status":
         print(json.dumps(status(conn), ensure_ascii=False, indent=2))
+        return 0
+    if args.cmd == "send-outbox":
+        from pathlib import Path
+
+        from .claude_queue import deliver_outbox, write_queue
+        from .export import EXPORT_DIR
+        from .pipeline import flush_outbox
+
+        got = deliver_outbox(conn, Path(args.dir))
+        sent = flush_outbox(conn, Telegram(), utcnow(), settings)
+        write_queue(conn, utcnow(), EXPORT_DIR)
+        print(json.dumps({"received": got, "sent": sent}, ensure_ascii=False))
+        _write_summary(f"✅ outbox: nhận {got}, gửi {sent}")
         return 0
     if args.cmd == "plan":
         from . import report
