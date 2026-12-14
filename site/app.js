@@ -178,14 +178,62 @@ function renderTeam() {
       ? "<p>Giữ FT, không transfer.</p>"
       : `<p>${r.out.map((o, i) => `<span class="out">${esc(o)}</span> → <span class="in">${esc(r.in[i])}</span>`).join("<br>")}</p>
          <p class="muted">xP 5 GW +${r.gain_xp_h.toFixed(1)}${r.hits ? ` · hit −${4 * r.hits}` : ""}</p>`;
-    rec += adv.chips.map((c) => `<p class="small">🃏 ${c.label}: còn ${c.gws_left} GW, tốt nhất GW${c.best_gw} (+${c.gain}) → <b>${c.verdict}</b></p>`).join("");
   }
+  const chipCard = adv ? renderChipPlan(adv.chip_plan) : "";
   $("#tab-team").innerHTML = `
     <div class="card"><h2>${esc(mt.name)}</h2>
       <p class="muted">Bank ${money(mt.bank)} · FT ${mt.free_transfers} · Giá trị bán ${money(mt.total_budget)}</p></div>
     <div class="card"><h2>Gợi ý GW${g0}</h2>${rec}
       ${adv ? `<p class="small">Captain <b>${esc(adv.lineup.captain)}</b> · Vice ${esc(adv.lineup.vice)}</p>` : ""}</div>
+    ${chipCard}
     <div class="card squad"><h2>Đội hình đã khóa GW${mt.locked_gw}</h2>${squad}</div>`;
+}
+
+const CHIP = { wildcard: "Wildcard", freehit: "Free Hit", bboost: "Bench Boost", "3xc": "Triple Captain" };
+const schedText = (sc) => Object.entries(sc || {}).sort((a, b) => a[1] - b[1])
+  .map(([c, g]) => `${CHIP[c] || c} GW${g}`).join(" → ") || "không dùng";
+
+function draftHtml(d, title) {
+  if (!d) return "";
+  const byPos = { GKP: [], DEF: [], MID: [], FWD: [] };
+  d.xi.forEach((p) => byPos[p.position].push(p));
+  const row = (p) => `<div class="pl"><span>${esc(p.name)} <span class="muted">${esc(p.team)}</span>
+    ${p.name === d.captain ? '<span class="cap">C</span>' : p.name === d.vice ? '<span class="cap">V</span>' : ""}
+    ${d.in.includes(p.name) ? '<span class="in">mới</span>' : ""}</span>
+    <span class="muted">${p.xp.toFixed(1)} · ${money(p.now_cost)}</span></div>`;
+  return `<details class="draft"><summary>${title} GW${d.gw} · xP ${d.xi_xp.toFixed(1)} · còn ${money(d.bank_left)}</summary>
+    ${Object.entries(byPos).map(([pos, ps]) => `<div class="pos">${pos}</div>` + ps.map(row).join("")).join("")}
+    <div class="pos">Dự bị</div>${d.bench.map(row).join("")}
+    ${d.out.length ? `<p class="small"><b>Bán:</b> ${esc(d.out.join(", "))}<br><b>Mua:</b> ${esc(d.in.join(", "))}</p>` : ""}
+  </details>`;
+}
+
+function renderChipPlan(cp) {
+  if (!cp || !cp.chips || !cp.chips.length) return "";
+  const hz = cp.horizon;
+  const shown = cp.chips.filter((c) => c.expiring || c.planned_gw != null);
+  const later = cp.chips.filter((c) => !c.expiring && c.planned_gw == null);
+  const max = Math.max(1, ...shown.flatMap((c) => Object.values(c.by_gw)));
+  const head = `<tr><th>Chip</th>${hz.map((g) => `<th>GW${g}</th>`).join("")}</tr>`;
+  const body = shown.map((c) => `<tr><td><b>${esc(c.label)}</b><div class="muted small">hết sau GW${c.stop_event}</div></td>${hz.map((g) => {
+    const v = c.by_gw[g];
+    if (v == null) return '<td class="na">–</td>';
+    const a = Math.max(0, Math.min(1, v / max));
+    return `<td class="${c.planned_gw === g ? "plan" : ""}" style="--a:${a.toFixed(2)}">+${v.toFixed(1)}</td>`;
+  }).join("")}</tr>`).join("");
+  const tie = cp.best_raw_gain > cp.best.gain + 0.05
+    ? `<p class="small muted">Có lịch cao hơn ${(cp.best_raw_gain - cp.best.gain).toFixed(1)} xP nhưng chênh dưới ${cp.tie_xp} xP, nên ưu tiên giữ Free Hit/BB/TC muộn để linh hoạt.</p>` : "";
+  const pre = cp.pre_wildcard ? `<p class="small">Trước Wildcard: GW${cp.pre_wildcard.gw} dùng FT ${cp.pre_wildcard.out.map((o, i) => `${esc(o)} → ${esc(cp.pre_wildcard.in[i])}`).join(", ")}.</p>` : "";
+  const alts = (cp.alternatives || []).slice(0, 4).map((a) => `<li>${schedText(a.schedule)} <span class="muted">(${a.delta >= 0 ? "+" : ""}${a.delta.toFixed(1)})</span></li>`).join("");
+  return `<div class="card"><h2>🃏 Kế hoạch chip</h2>
+    <p>Đề xuất: <b>${schedText(cp.best.schedule)}</b> <span class="muted">· +${cp.best.gain.toFixed(1)} xP so với không dùng chip</span></p>
+    ${tie}${pre}
+    <div class="chipt-wrap"><table class="chipt"><thead>${head}</thead><tbody>${body}</tbody></table></div>
+    <p class="small muted">Ô viền đậm = GW được đề xuất. Số = xP 5 GW (có trọng số) tăng thêm nếu dùng chip đó ở GW đó.</p>
+    ${later.length ? `<p class="small">Giữ cho sau: ${later.map((c) => `${esc(c.label)} (từ GW${c.start_event})`).join(", ")}</p>` : ""}
+    ${alts ? `<p class="small"><b>Lịch khác</b></p><ul class="small alts">${alts}</ul>` : ""}
+    ${draftHtml(cp.wildcard_squad, "Đội Wildcard")}${draftHtml(cp.freehit_squad, "Đội Free Hit")}
+    <p class="small muted">Ước lượng theo mô hình xP; chưa tính transfer miễn phí các tuần sau.</p></div>`;
 }
 
 // ---------- Sự kiện ----------

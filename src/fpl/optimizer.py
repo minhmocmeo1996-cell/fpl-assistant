@@ -50,6 +50,7 @@ class Advice:
     roll: bool
     lineup: Lineup
     chips: list[dict] = field(default_factory=list)
+    chip_plan: dict = field(default_factory=dict)
 
 
 class Evaluator:
@@ -164,12 +165,15 @@ def choose_plan(plans: list[Plan], ft: int, cfg: dict) -> tuple[Plan, list[Plan]
 
 
 def build_squad(ev: Evaluator, table: pd.DataFrame, budget: int, start: list[int], gis: list[int] | None = None,
-                k: int = 30, max_iter: int = 40) -> list[int]:
-    """Tìm đội 15 người tốt nhất (gần đúng) với ngân sách: leo đồi bằng hoán đổi 1 người."""
+                k: int = 30, max_iter: int = 40, weighted: bool = False) -> list[int]:
+    """Tìm đội 15 người tốt nhất (gần đúng) với ngân sách: leo đồi bằng hoán đổi 1 người.
+
+    gis = None: tối ưu cả tầm nhìn (có trọng số). gis = [..]: chỉ các GW đó (weighted=True thì nhân trọng số).
+    """
     def score(s):
         if gis is None:
             return ev.value(s)
-        return float(sum(ev.lineup(s, gi).xi_xp for gi in gis))
+        return float(sum((ev.w[gi] if weighted else 1.0) * ev.lineup(s, gi).xi_xp for gi in gis))
 
     cands = candidates(table, set(), k)
     cur = list(start)
@@ -193,58 +197,6 @@ def build_squad(ev: Evaluator, table: pd.DataFrame, budget: int, start: list[int
     return cur
 
 
-def chip_advice(ev: Evaluator, sq: Squad, table: pd.DataFrame, chip_rules: list[dict], plan: Plan,
-                next_gw: int, cfg: dict) -> list[dict]:
-    thr = cfg.get("chip_thresholds") or {}
-    used = {(n, g) for n, g in sq.chips_used}
-    out = []
-    budget = sq.total_budget
-    for rule in chip_rules:
-        name, start, stop = rule["name"], rule["start_event"], rule["stop_event"]
-        if not (start <= next_gw <= stop):
-            continue
-        if any(n == name and start <= g <= stop for n, g in used):
-            continue
-        window = [i for i, g in enumerate(ev.gws) if g <= stop]
-        if not window:
-            continue
-        gws_left = stop - next_gw + 1
-        best_gi, best_gain, note = None, 0.0, ""
-        if name == "bboost":
-            gains = [(ev.lineup(plan.squad, gi).bench_xp, gi) for gi in window]
-            best_gain, best_gi = max(gains)
-            note = "tổng xP 4 dự bị"
-            good = best_gain >= thr.get("bboost", 10)
-        elif name == "3xc":
-            gains = [(ev.xp[ev.lineup(plan.squad, gi).captain][gi], gi) for gi in window]
-            best_gain, best_gi = max(gains)
-            note = "xP captain (được nhân 3 thay vì 2)"
-            good = best_gain >= thr.get("3xc", 9)
-        elif name == "freehit":
-            gains = []
-            for gi in window:
-                fh = build_squad(ev, table, budget, plan.squad, gis=[gi], max_iter=25)
-                gains.append((ev.lineup(fh, gi).xi_xp - ev.lineup(plan.squad, gi).xi_xp, gi))
-            best_gain, best_gi = max(gains)
-            note = "xP tăng thêm trong GW đó so với đội hiện tại"
-            good = best_gain >= thr.get("freehit", 12)
-        elif name == "wildcard":
-            wc = build_squad(ev, table, budget, plan.squad)
-            best_gain = ev.value(wc) - plan.value
-            best_gi = 0
-            note = "xP 5 GW tăng thêm so với phương án transfer được gợi ý"
-            good = best_gain >= thr.get("wildcard", 15)
-        else:
-            continue
-        must_use = gws_left <= len(ev.gws) and not good
-        out.append({
-            "chip": name, "label": CHIP_LABEL.get(name, name), "stop_event": stop, "gws_left": gws_left,
-            "best_gw": ev.gws[best_gi], "gain": round(float(best_gain), 1), "metric": note,
-            "verdict": "nên dùng" if good else ("dùng trước khi mất" if must_use else "chưa cần"),
-        })
-    return out
-
-
 def advise(table: pd.DataFrame, sq: Squad, gws: list[int], weights: list[float], cfg: dict,
            chip_rules: list[dict]) -> Advice:
     # Cầu thủ trong đội luôn phải có mặt trong bảng
@@ -252,5 +204,7 @@ def advise(table: pd.DataFrame, sq: Squad, gws: list[int], weights: list[float],
     plans = search_transfers(ev, sq, table, cfg)
     best, alts, roll = choose_plan(plans, sq.free_transfers, cfg)
     lineup = ev.lineup(best.squad, 0)
-    chips = chip_advice(ev, sq, table, chip_rules, best, gws[0], cfg)
-    return Advice(gws[0], gws, sq.free_transfers, plans[0].value, best, alts, roll, lineup, chips)
+    from .chips import chip_plan  # tránh import vòng
+
+    cp = chip_plan(ev, sq, table, chip_rules, best, plans, cfg)
+    return Advice(gws[0], gws, sq.free_transfers, plans[0].value, best, alts, roll, lineup, cp["chips"], cp)

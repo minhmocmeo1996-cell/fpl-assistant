@@ -34,6 +34,54 @@ def _status_note(r) -> str:
     return f"{STATUS_ICON.get(st, '❔')}{ch_txt}{news}"
 
 
+def _schedule_text(sched: dict) -> str:
+    from .optimizer import CHIP_LABEL
+    return " → ".join(f"{CHIP_LABEL.get(c, c)} GW{g}" for c, g in sorted(sched.items(), key=lambda x: x[1])) or "không dùng"
+
+
+def chip_section(ctx: Context, full: bool = True) -> list[str]:
+    """Mục kế hoạch chip cho bản tin (full) hoặc tin ngắn."""
+    a = ctx.advice
+    cp = (a.chip_plan if a else None) or {}
+    if not cp.get("chips"):
+        return []
+    hz = cp["horizon"]
+    best = cp["best"]
+    L = [f"<b>🃏 Kế hoạch chip</b> (GW{hz[0]}–{hz[-1]})",
+         f"Đề xuất: <b>{_schedule_text(best['schedule'])}</b> · +{best['gain']:.1f} xP so với không dùng chip"]
+    if not full:
+        return L
+    if cp.get("best_raw_gain", best["gain"]) > best["gain"] + 0.05:
+        L.append(f"<i>Có lịch cao hơn {cp['best_raw_gain'] - best['gain']:.1f} xP nhưng chênh dưới {cp.get('tie_xp', 1):.0f} xP"
+                 " nên ưu tiên giữ Free Hit/BB/TC muộn để linh hoạt (chấn thương, DGW/BGW).</i>")
+    pw = cp.get("pre_wildcard")
+    if pw:
+        moves = ", ".join(f"{esc(ctx.name(o))}→{esc(ctx.name(i))}" for o, i in zip(pw["out"], pw["in"]))
+        L.append(f"Trước Wildcard: GW{pw['gw']} dùng FT {moves} (+{pw['gain']:.1f}), không nhận hit.")
+    later = []
+    for c in cp["chips"]:
+        if not c["expiring"] and c["planned_gw"] is None:
+            later.append((c["start_event"], c["label"]))
+            continue
+        cells = " · ".join(f"{g} +{v:.1f}" for g, v in c["by_gw"].items())
+        L.append(f"• <b>{c['label']}</b> (hết sau GW{c['stop_event']}, còn {c['gws_left']} GW): <b>{c['verdict']}</b>")
+        L.append(f"  theo GW: {cells}")
+    for start in sorted({st for st, _ in later}):
+        names = ", ".join(lb for st, lb in later if st == start)
+        when = f" (có từ GW{start})" if start > hz[0] else ""
+        L.append(f"• Giữ cho sau{when}: {names}")
+    wc = cp.get("wildcard_squad")
+    if wc:
+        L.append(f"Đội Wildcard GW{wc['gw']} (gợi ý): bán {', '.join(esc(ctx.name(x)) for x in wc['out'])}")
+        L.append(f"  mua {', '.join(esc(ctx.name(x)) for x in wc['in'])} · captain {esc(ctx.name(wc['captain']))}"
+                 f" · còn {money(wc['bank_left'])}")
+    alts = cp.get("alternatives") or []
+    if alts:
+        L.append("<i>Lịch khác:</i> " + "; ".join(f"{_schedule_text(x['schedule'])} {x['delta']:+.1f}" for x in alts[:3]))
+    L.append("<i>Chi tiết + đội nháp: /chip trên bot hoặc tab Đội tôi.</i>")
+    return L
+
+
 def _deadline_line(ctx: Context) -> str:
     h = hours_until(ctx.deadline, ctx.now)
     return f"⏰ Deadline GW{ctx.next_gw}: <b>{fmt_local(ctx.deadline, ctx.settings.timezone)}</b> (còn {h:.0f} giờ)"
@@ -79,10 +127,9 @@ def bulletin(ctx: Context) -> str | None:
         L += _transfer_lines(ctx, rec)
         hit = f" · <b>nhận hit −{4 * rec.hits}</b>" if rec.hits else ""
         L.append(f"→ xP 5 GW +{rec.gain:.1f}{hit}")
-        wc = next((c for c in a.chips if c["chip"] == "wildcard" and c["verdict"] != "chưa cần"), None)
-        if rec.hits and wc:
-            L.append(f"💡 Wildcard còn {wc['gws_left']} GW và sắp mất: cân nhắc bật Wildcard thay vì nhận hit"
-                     f" (thêm +{wc['gain']:.1f} xP 5 GW so với phương án trên).")
+        wc = next((c for c in a.chips if c["chip"] == "wildcard" and c.get("use_now")), None)
+        if wc:
+            L.append(f"💡 Kế hoạch chip khuyên <b>bật Wildcard GW này</b> thay cho transfer trên (xem mục Chip).")
     if a.alternatives:
         L.append("<i>Phương án khác:</i>")
         for p in a.alternatives[:4]:
@@ -104,11 +151,9 @@ def bulletin(ctx: Context) -> str | None:
     L.append(f"Tổng xP GW{ctx.next_gw} (gồm captain): <b>{lu.xi_xp:.1f}</b>")
     L.append("")
 
-    if a.chips:
-        L.append("<b>🃏 Chip</b>")
-        for c in a.chips:
-            L.append(f"• {c['label']}: còn {c['gws_left']} GW (hết sau GW{c['stop_event']}). Tốt nhất GW{c['best_gw']},"
-                     f" {c['metric']} +{c['gain']:.1f} → <b>{c['verdict']}</b>")
+    chip_lines = chip_section(ctx, full=True)
+    if chip_lines:
+        L += chip_lines
         L.append("")
 
     risks = []
@@ -154,9 +199,11 @@ def deadline_alert(ctx: Context) -> str | None:
         if risky:
             L.append("⚠️ Trong 11 người đá chính hiện tại:")
             L += [f"• {esc(ctx.name(p))} {_status_note(ctx.table.loc[p])}" for p in risky]
-        expiring = [c for c in a.chips if c["gws_left"] <= 1]
-        for c in expiring:
-            L.append(f"🃏 {c['label']} hết hạn sau GW này!")
+        for c in a.chips:
+            if c.get("use_now"):
+                L.append(f"🃏 Kế hoạch: <b>bật {c['label']} GW này</b> (+{c['gain']:.1f} xP)")
+            elif c["gws_left"] <= 1 and c["expiring"]:
+                L.append(f"🃏 {c['label']} hết hạn sau GW này!")
     L.append("Nhớ kiểm tra đội hình và captain trên app FPL.")
     return "\n".join(L)
 
@@ -238,11 +285,11 @@ def digest(conn: sqlite3.Connection, ctx: Context) -> str:
         L.append("Đội bạn và watchlist đều khỏe.")
 
     if ctx.advice:
-        exp = [c for c in ctx.advice.chips if c["gws_left"] <= 4]
+        exp = [c for c in ctx.advice.chips if c["expiring"] and c["gws_left"] <= 4]
         if exp:
             L.append("")
-            L.append("<b>🃏 Chip sắp hết hạn</b>: " + ", ".join(
-                f"{c['label']} (còn {c['gws_left']} GW)" for c in exp))
+            L += chip_section(ctx, full=False)
+            L.append("Sắp hết hạn: " + ", ".join(f"{c['label']} (còn {c['gws_left']} GW)" for c in exp))
     return "\n".join(L)
 
 

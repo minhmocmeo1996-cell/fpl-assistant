@@ -26,6 +26,17 @@ const brief = {
     alternatives: [{ out: [], in: [], gain_xp_h: 0, hits: 0 }],
     lineup: { xi: ["Raya", "Gabriel", "Saka", "Haaland"], bench: ["Ødegaard"], captain: "Haaland", vice: "Saka", xi_xp_next_gw: 15.2 },
     chips: [{ label: "Wildcard", verdict: "chưa cần", best_gw: 17, gain: 3, stop_event: 19 }],
+    chip_plan: {
+      horizon: [16, 17], best: { schedule: { freehit: 17, wildcard: 16 }, gain: 12.3 }, best_raw_gain: 12.8, tie_xp: 1,
+      alternatives: [{ schedule: { wildcard: 17, freehit: 16 }, gain: 12.8, delta: 0.5 }],
+      chips: [
+        { chip: "wildcard", label: "Wildcard", start_event: 2, stop_event: 19, gws_left: 4, expiring: true, planned_gw: 16, by_gw: { 16: 10.1, 17: 6.2 }, verdict: "dùng ngay GW16" },
+        { chip: "bboost", label: "Bench Boost", start_event: 20, stop_event: 38, gws_left: 23, expiring: false, planned_gw: null, by_gw: {}, verdict: "giữ cho sau" },
+      ],
+      wildcard_squad: { gw: 16, xi_xp: 50, bank_left: 5, captain: "Haaland", vice: "Saka",
+        xi: [{ name: "Haaland", position: "FWD", xp: 7 }, { name: "Saka", position: "MID", xp: 5 }],
+        bench: [{ name: "Raya", position: "GKP", xp: 0 }], out: ["Ødegaard"], in: ["Saka"] },
+    },
   },
 };
 const data = { brief, players };
@@ -99,4 +110,15 @@ test("worker auth + chat filter", async () => {
   assert.match(body.text, /Haaland/);
   globalThis.fetch = async () => new Response("x", { status: 500 });
   assert.match((await (await worker.fetch(req("s3cret", 42), env)).json()).text, /Không tải được/);
+});
+
+test("chip", () => {
+  const t = respond("/chip", data, now);
+  assert.match(t, /Wildcard GW16 → Free Hit GW17/);
+  assert.match(t, /dùng ngay GW16/);
+  assert.match(t, /Giữ cho sau \(có từ GW20\): Bench Boost/);
+  assert.match(t, /chênh dưới 1 xP/);
+  assert.match(respond("/chip wc", data, now), /Haaland \(C\) 7\.0/);
+  assert.match(respond("/chip fh", data, now), /không dùng Free Hit/);
+  assert.match(respond("/chip", { brief: { ...brief, advice: null }, players }, now), /Chưa có kế hoạch chip/);
 });

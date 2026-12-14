@@ -80,6 +80,38 @@ def brief(ctx: Context) -> dict:
                        "captain": ctx.name(a.lineup.captain), "vice": ctx.name(a.lineup.vice),
                        "xi_xp_next_gw": round(a.lineup.xi_xp, 2)},
             "chips": a.chips,
+            "chip_plan": chip_plan_named(ctx, a.chip_plan),
+        }
+    return out
+
+
+def chip_plan_named(ctx: Context, cp: dict) -> dict:
+    """Đổi id cầu thủ trong kế hoạch chip sang tên (và thông tin ngắn cho đội nháp)."""
+    if not cp:
+        return {}
+    t = ctx.table
+
+    def info(pid):
+        r = t.loc[pid]
+        return {"id": int(pid), "name": r["web_name"], "team": r["team"], "position": r["position"],
+                "now_cost": int(r["now_cost"])}
+
+    out = {k: v for k, v in cp.items() if k not in ("wildcard_squad", "freehit_squad", "pre_wildcard")}
+    if "pre_wildcard" in cp:
+        pw = cp["pre_wildcard"]
+        out["pre_wildcard"] = dict(pw, out=[ctx.name(x) for x in pw["out"]], **{"in": [ctx.name(x) for x in pw["in"]]})
+    for key in ("wildcard_squad", "freehit_squad"):
+        d = cp.get(key)
+        if not d:
+            continue
+        gw = d["gw"]
+        col = f"xp_gw{gw}"
+        out[key] = {
+            "gw": gw, "xi_xp": d["xi_xp"], "cost": d["cost"], "bank_left": d["bank_left"],
+            "captain": ctx.name(d["captain"]), "vice": ctx.name(d["vice"]),
+            "xi": [dict(info(p), xp=round(float(t.at[p, col]), 1)) for p in d["xi"]],
+            "bench": [dict(info(p), xp=round(float(t.at[p, col]), 1)) for p in d["bench"]],
+            "out": [ctx.name(p) for p in d["out"]], "in": [ctx.name(p) for p in d["in"]],
         }
     return out
 
