@@ -175,6 +175,12 @@ def refresh_after_gw(client: FplClient, conn: sqlite3.Connection, boot: dict, se
     return pending
 
 
+def review_gws(conn: sqlite3.Connection, season: str, done: list[int]) -> list[int]:
+    """Chỉ tổng kết GW từ lúc bắt đầu theo dõi đội (có picks + dự đoán), tránh dồn tin khi backfill."""
+    start = int(db.get_meta(conn, f"tracking_start_gw:{season}") or 0)
+    return [g for g in done if g >= start]
+
+
 def run_daily_pipeline(client: FplClient, conn: sqlite3.Connection, settings: Settings, tg: Telegram,
                        now: datetime) -> dict:
     from . import export, report
@@ -188,7 +194,7 @@ def run_daily_pipeline(client: FplClient, conn: sqlite3.Connection, settings: Se
     out["predictions"] = save_predictions(conn, ctx)
     out["exports"] = export.write_exports(ctx)
 
-    for gw in done:
+    for gw in review_gws(conn, ctx.season, done):
         enqueue(conn, f"review:{ctx.season}:{gw}", report.review(conn, ctx, gw))
     enqueue(conn, f"digest:{now.date().isoformat()}", report.digest(conn, ctx))
     lo, hi = settings.alerts.get("bulletin_window_h", [12, 40])
@@ -214,7 +220,7 @@ def run_tick(client: FplClient, conn: sqlite3.Connection, settings: Settings, tg
     if done:
         save_predictions(conn, ctx)
         export.write_exports(ctx)
-        for gw in done:
+        for gw in review_gws(conn, ctx.season, done):
             enqueue(conn, f"review:{ctx.season}:{gw}", report.review(conn, ctx, gw))
 
     if ctx.squad:
