@@ -1,0 +1,75 @@
+name: Deploy bot
+
+on:
+  push:
+    branches: [main]
+    paths: ["worker/**", "scripts/setup_webhook.py", ".github/workflows/deploy_bot.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-bot
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' && secrets.TELEGRAM_BOT_TOKEN != '' && secrets.TELEGRAM_CHAT_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Test
+        working-directory: worker
+        run: npm test
+      - name: Thiếu secret
+        if: env.HAS_CF != 'true'
+        run: echo "::notice::Thiếu secret Cloudflare hoặc Telegram, bỏ qua deploy bot."
+      - name: Tạo WEBHOOK_SECRET từ token bot
+        if: env.HAS_CF == 'true'
+        env:
+          TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          s=$(printf 'fpl-webhook:%s' "$TOKEN" | sha256sum | cut -c1-64)
+          echo "::add-mask::$s"
+          echo "WEBHOOK_SECRET=$s" >> "$GITHUB_ENV"
+      # Lần đầu Worker chưa tồn tại nên phải deploy trước rồi mới gắn secret được.
+      # Chưa có secret thì Worker trả 403 cho mọi request (an toàn).
+      - name: Deploy Worker (tạo nếu chưa có)
+        if: env.HAS_CF == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker
+          command: deploy
+      - name: Gắn secret + deploy lại
+        id: wrangler
+        if: env.HAS_CF == 'true'
+        uses: cloudflare/wrangler-action@v3
+        env:
+          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker
+          command: deploy
+          secrets: |
+            WEBHOOK_SECRET
+            CHAT_ID
+      - name: Đăng ký webhook Telegram
+        if: env.HAS_CF == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          OUT: ${{ steps.wrangler.outputs.command-output }}
+          URL: ${{ steps.wrangler.outputs.deployment-url }}
+        run: |
+          u="$URL"
+          [ -n "$u" ] || u=$(printf '%s' "$OUT" | grep -oE 'https://[a-z0-9.-]+\.workers\.dev' | head -1)
+          [ -n "$u" ] || { echo "Không tìm thấy URL Worker (đã tạo subdomain workers.dev chưa?)"; exit 1; }
+          echo "Worker: $u"
+          WEBHOOK_URL="$u" python scripts/setup_webhook.py

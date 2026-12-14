@@ -9,7 +9,8 @@ Hệ thống tự động thu thập, lưu trữ, xử lý dữ liệu Fantasy P
 - [x] B1 Nền móng · B2 Ingest hằng ngày · B3 Ingest theo GW + backfill FDR
 - [x] B4 FDR + xP · B5 Optimizer · B6 Cảnh báo + bản tin dạng mẫu → **MVP**
 - [x] B7 Tác vụ Claude (scheduled task trên gói Pro) · B8 Dashboard (Cloudflare Pages)
-- [ ] Giai đoạn 1.5: lệnh tra cứu qua Cloudflare Worker · Giai đoạn 2: MCP
+- [x] Giai đoạn 1.5: lệnh tra cứu Telegram qua Cloudflare Worker
+- [ ] Giai đoạn 2: MCP
 
 ## GitHub Secrets cần có
 
@@ -42,6 +43,7 @@ pytest -q
 | `tick.yml` | mỗi 2 giờ (phút 45) + chạy tay | Tải DB → `tick` → lưu DB. Chấn thương cầu thủ trong đội, tổng kết sau vòng, cảnh báo 1–3 giờ trước deadline |
 | `send_outbox.yml` | push vào nhánh `claude/outbox` | Gửi bản tin Claude viết (`outbox/*.md`) qua Telegram, đánh dấu tác vụ xong |
 | `deploy_site.yml` | sau mỗi lần `Daily snapshot` thành công + chạy tay | Build `dist/` từ `site/` + exports, deploy Cloudflare Pages (bỏ qua nếu thiếu secret) |
+| `deploy_bot.yml` | push vào `worker/**` trên `main` + chạy tay | Test, deploy Worker `fpl-bot`, đăng ký webhook + menu lệnh Telegram |
 | `ci.yml` | mỗi lần push | Test; trên nhánh khác `main` chạy thật với FPL API (không ghi nhánh `data`) |
 | `b0_smoke.yml` | chạy tay | Kiểm tra nhanh FPL API + Telegram |
 
@@ -75,3 +77,12 @@ DB lưu ở nhánh `data` (`fpl.sqlite.gz` + `exports/brief.json`, `exports/play
 - Xem thử cục bộ: `python -m fpl daily` (hoặc `bash scripts/db_sync.sh pull`) → `python scripts/build_site.py` → `python -m http.server -d dist`.
 - Site công khai (không khoá). Không có token, chat_id hay manager_id trên web. Muốn khoá lại: khôi phục `functions/_middleware.js` từ lịch sử git (Basic Auth, secret `DASH_PASSWORD`).
 - `dashboard.include_my_team: false` (mặc định): không đưa đội và gợi ý lên web. Bật `true` thì đội, bank, chip và gợi ý của bạn hiện công khai trên web.
+
+## Lệnh tra cứu Telegram (giai đoạn 1.5)
+
+`/doi` · `/goiy` · `/cauthu <tên>` · `/top [GKP|DEF|MID|FWD] [giá tối đa]` · `/lich [đội]` · `/deadline` · `/help`
+
+- Telegram → Cloudflare Worker `worker/` (miễn phí 100k request/ngày) → đọc `brief.json`, `players.json` trên dashboard → trả lời ngay trong phản hồi webhook. Worker **không giữ token bot**.
+- Bảo vệ: Telegram gửi kèm `WEBHOOK_SECRET` (sha256 của token, tạo trong workflow); Worker chỉ trả lời chat có id = `TELEGRAM_CHAT_ID`.
+- Token Cloudflare cần thêm quyền **Account → Workers Scripts → Edit**; tài khoản phải có subdomain `workers.dev`.
+- Dữ liệu cập nhật theo dashboard (sau mỗi lần daily). Test: `cd worker && npm test`.
