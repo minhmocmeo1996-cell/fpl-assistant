@@ -1,0 +1,27 @@
+name: B0 smoke test
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scripts/smoke_test.py"
+      - ".github/workflows/b0_smoke.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Gọi FPL API và gửi thử Telegram
+        env:
+          FPL_MANAGER_ID: ${{ secrets.FPL_MANAGER_ID }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python scripts/smoke_test.py
