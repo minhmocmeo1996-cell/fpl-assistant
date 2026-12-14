@@ -13,6 +13,7 @@ export const COMMANDS = [
   ["cauthu", "Tra cầu thủ: /cauthu saka"],
   ["top", "Top xP 5 GW: /top mid 8.5"],
   ["lich", "Lịch FDR: /lich ars, hoặc /lich để xem đội dễ nhất"],
+  ["chip", "Kế hoạch chip; /chip wc, /chip fh xem đội nháp"],
   ["deadline", "Deadline GW tới"],
   ["help", "Danh sách lệnh"],
 ];
@@ -25,6 +26,7 @@ const ALIASES = {
   top: "top",
   lich: "lich", fdr: "lich", fixtures: "lich",
   deadline: "deadline", dl: "deadline",
+  chip: "chip", chips: "chip",
 };
 
 export const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -281,6 +283,56 @@ function cmdLich(brief, args) {
   return lines.join("\n");
 }
 
+
+const schedText = (sc) => Object.entries(sc || {}).sort((a, b) => a[1] - b[1])
+  .map(([c, g]) => `${CHIP_LABEL[c] || c} GW${g}`).join(" → ") || "không dùng";
+
+function draftText(d, title) {
+  const byPos = { GKP: [], DEF: [], MID: [], FWD: [] };
+  for (const p of d.xi) byPos[p.position]?.push(`${esc(p.name)}${p.name === d.captain ? " (C)" : p.name === d.vice ? " (V)" : ""} ${num(p.xp)}`);
+  const lines = [`<b>${title} GW${d.gw}</b> · xP ${num(d.xi_xp)} · còn ${price(d.bank_left)}`];
+  for (const pos of POS) lines.push(`${pos}: ${byPos[pos].join(", ")}`);
+  lines.push(`Dự bị: ${d.bench.map((p) => `${esc(p.name)} ${num(p.xp)}`).join(", ")}`);
+  if (d.out?.length) lines.push(`Bán: ${esc(d.out.join(", "))}`, `Mua: ${esc(d.in.join(", "))}`);
+  return lines.join("\n");
+}
+
+function cmdChip(brief, args) {
+  const cp = brief.advice?.chip_plan;
+  if (!cp || !cp.chips?.length) return "Chưa có kế hoạch chip (hết chip, hoặc dashboard.include_my_team đang tắt).";
+  const want = (args[0] || "").toLowerCase();
+  if (want === "wc" || want === "wildcard") return cp.wildcard_squad ? draftText(cp.wildcard_squad, "🃏 Đội Wildcard") : "Kế hoạch hiện tại không dùng Wildcard trong 5 GW tới.";
+  if (want === "fh" || want === "freehit") return cp.freehit_squad ? draftText(cp.freehit_squad, "🃏 Đội Free Hit") : "Kế hoạch hiện tại không dùng Free Hit trong 5 GW tới.";
+  const hz = cp.horizon || [];
+  const lines = [
+    `🃏 <b>Kế hoạch chip</b> GW${hz[0]}–${hz[hz.length - 1]}`,
+    `Đề xuất: <b>${schedText(cp.best.schedule)}</b> · +${num(cp.best.gain)} xP so với không dùng chip`,
+  ];
+  if (cp.best_raw_gain > cp.best.gain + 0.05) {
+    lines.push(`<i>Có lịch cao hơn ${num(cp.best_raw_gain - cp.best.gain)} xP nhưng chênh dưới ${cp.tie_xp ?? 1} xP, nên ưu tiên giữ Free Hit/BB/TC muộn để linh hoạt.</i>`);
+  }
+  if (cp.pre_wildcard) {
+    const pw = cp.pre_wildcard;
+    lines.push(`Trước Wildcard: GW${pw.gw} dùng FT ${pw.out.map((o, i) => `${esc(o)} → ${esc(pw.in[i])}`).join(", ")} (+${num(pw.gain)}).`);
+  }
+  lines.push("");
+  const later = {};
+  for (const c of cp.chips) {
+    if (!c.expiring && c.planned_gw == null) { (later[c.start_event] ||= []).push(c.label); continue; }
+    lines.push(`• <b>${esc(c.label)}</b> (hết sau GW${c.stop_event}, còn ${c.gws_left} GW): <b>${esc(c.verdict)}</b>`);
+    lines.push("  " + Object.entries(c.by_gw).map(([g, v]) => `GW${g} +${num(v)}`).join(" · "));
+  }
+  for (const [st, names] of Object.entries(later)) lines.push(`• Giữ cho sau${+st > hz[0] ? ` (có từ GW${st})` : ""}: ${esc(names.join(", "))}`);
+  if (cp.alternatives?.length) {
+    lines.push("", "<b>Lịch khác</b>");
+    for (const a of cp.alternatives.slice(0, 4)) lines.push(`• ${schedText(a.schedule)} (${a.delta >= 0 ? "+" : ""}${num(a.delta)})`);
+  }
+  const wc = cp.wildcard_squad;
+  if (wc?.out?.length) lines.push("", `<b>Wildcard GW${wc.gw}</b>: bán ${esc(wc.out.join(", "))}; mua ${esc(wc.in.join(", "))}`);
+  lines.push("", `<i>Đội nháp đầy đủ: ${cp.wildcard_squad ? "/chip wc" : ""}${cp.wildcard_squad && cp.freehit_squad ? " · " : ""}${cp.freehit_squad ? "/chip fh" : ""}. Con số là ước lượng xP (có trọng số), chưa tính FT các tuần sau.</i>`);
+  return lines.join("\n");
+}
+
 export function respond(text, data, now = new Date()) {
   const parsed = parseCommand(text);
   if (!parsed) return cmdHelp();
@@ -294,6 +346,7 @@ export function respond(text, data, now = new Date()) {
     case "cauthu": out = cmdCauthu(brief, players, parsed.args); break;
     case "top": out = cmdTop(brief, players, parsed.args); break;
     case "lich": out = cmdLich(brief, parsed.args); break;
+    case "chip": out = cmdChip(brief, parsed.args); break;
     default: out = "Không hiểu lệnh. Gõ /help để xem danh sách.";
   }
   if (brief.generated_at && parsed.cmd !== "help") out += `\n\n<i>Dữ liệu: ${localTime(brief.generated_at)}</i>`;

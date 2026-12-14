@@ -36,7 +36,8 @@ git show origin/data:exports/players.json > /tmp/players.json  # chỉ khi cần
 ```
 
 `brief.json` có: `next_gw`, `deadline_utc`, `horizon_gws`, `my_team` (đội hình đã khóa, bank, giá bán, số FT, chip đã dùng),
-`advice` (transfer đề xuất và phương án khác, đội hình, captain, chip), `top_by_position`, `fixtures` (FDR công/thủ, λ),
+`advice` (transfer đề xuất và phương án khác, đội hình, captain, chip; `advice.chip_plan`: lịch chip tối ưu `best.schedule`,
+bảng lợi ích từng chip theo GW `chips[].by_gw`, lịch khác `alternatives`, đội nháp `wildcard_squad`/`freehit_squad`), `top_by_position`, `fixtures` (FDR công/thủ, λ),
 `notes` (giải thích trường). Giá ×10 (vd 105 = £10.5m). Giờ hiển thị cho người dùng theo **giờ Việt Nam (UTC+7)**.
 
 ## Bước 4 — Viết bản tin
@@ -53,7 +54,9 @@ Viết vào `outbox/<task_id>.md`. Định dạng cho Telegram:
 2. **Transfer**: so sánh phương án đề xuất với 1–2 phương án khác; có nên nhận hit không; nếu Wildcard/Free Hit sắp hết hạn
    thì cân nhắc dùng chip thay vì hit. Nêu rủi ro (phút thi đấu `p60_recent`, status, lịch).
 3. **Captain**: lựa chọn và phương án vi sai (nếu có), dựa trên `xp_gw` GW tới.
-4. **Kế hoạch chip** tới khi hết hạn (`stop_event`): GW nào dùng gì, vì sao.
+4. **Kế hoạch chip** tới khi hết hạn (`stop_event`): bám theo `advice.chip_plan.best.schedule`, giải thích vì sao bằng
+   `chips[].by_gw` và so với `alternatives` (chênh < 1 xP coi như ngang nhau). Nếu đề xuất dùng Wildcard/Free Hit ở GW tới,
+   tóm tắt đội nháp (bán/mua, captain) và nhắc phải tự bật chip trong app FPL.
 5. **Kế hoạch 2–3 GW tới**: transfer dự kiến, cầu thủ nên theo dõi.
 
 ### `post_gw` — Tổng kết sau vòng

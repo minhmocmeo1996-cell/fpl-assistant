@@ -18,6 +18,7 @@ COMMANDS = [
     ("cauthu", "Tra cầu thủ, ví dụ /cauthu saka"),
     ("top", "Top xP 5 GW, ví dụ /top mid 8.5"),
     ("lich", "Lịch FDR, ví dụ /lich ars"),
+    ("chip", "Kế hoạch chip, /chip wc hoặc /chip fh xem đội nháp"),
     ("deadline", "Deadline GW tới"),
     ("help", "Danh sách lệnh"),
 ]

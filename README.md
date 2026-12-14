@@ -80,9 +80,17 @@ DB lưu ở nhánh `data` (`fpl.sqlite.gz` + `exports/brief.json`, `exports/play
 
 ## Lệnh tra cứu Telegram (giai đoạn 1.5)
 
-`/doi` · `/goiy` · `/cauthu <tên>` · `/top [GKP|DEF|MID|FWD] [giá tối đa]` · `/lich [đội]` · `/deadline` · `/help`
+`/doi` · `/goiy` · `/chip [wc|fh]` · `/cauthu <tên>` · `/top [GKP|DEF|MID|FWD] [giá tối đa]` · `/lich [đội]` · `/deadline` · `/help`
 
 - Telegram → Cloudflare Worker `worker/` (miễn phí 100k request/ngày) → đọc `brief.json`, `players.json` trên dashboard → trả lời ngay trong phản hồi webhook. Worker **không giữ token bot**.
 - Bảo vệ: Telegram gửi kèm `WEBHOOK_SECRET` (sha256 của token, tạo trong workflow); Worker chỉ trả lời chat có id = `TELEGRAM_CHAT_ID`.
 - Token Cloudflare cần thêm quyền **Account → Workers Scripts → Edit**; tài khoản phải có subdomain `workers.dev`.
 - Dữ liệu cập nhật theo dashboard (sau mỗi lần daily). Test: `cd worker && npm test`.
+
+## Kế hoạch chip
+
+`src/fpl/chips.py`: thử mọi cách xếp chip còn lại vào 5 GW tới (mỗi GW tối đa 1 chip), mô phỏng đội qua từng GW
+(Wildcard = đội tối ưu cho các GW còn lại, Free Hit = đội tối ưu riêng 1 GW, BB = cộng dự bị, TC = cộng captain lần nữa),
+so với không dùng chip. Chip hết hạn trong tầm nhìn luôn được xếp; chip còn hạn chỉ xếp khi lợi ích ≥ `chip_thresholds`.
+Lịch chênh nhau < `chip_tie_xp` (mặc định 1 xP) coi như ngang nhau → ưu tiên giữ Free Hit/BB/TC muộn.
+Kết quả có trong bản tin, tin tổng hợp, cảnh báo deadline, lệnh `/chip` và tab Đội tôi (kèm đội nháp Wildcard/Free Hit).
