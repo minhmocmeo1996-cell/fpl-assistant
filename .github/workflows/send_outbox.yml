@@ -1,0 +1,45 @@
+name: Send Claude outbox
+
+on:
+  push:
+    branches: [claude/outbox]
+    paths: ["outbox/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fpl-db
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      FPL_MANAGER_ID: ${{ secrets.FPL_MANAGER_ID }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      # Code luôn lấy từ main; bản tin lấy từ nhánh claude/outbox.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/checkout@v4
+        with:
+          ref: claude/outbox
+          path: outbox_branch
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e .
+      - name: Tải DB
+        run: bash scripts/db_sync.sh pull
+      - name: Gửi bản tin
+        run: python -m fpl send-outbox --dir outbox_branch/outbox
+      - name: Lưu DB
+        if: ${{ !cancelled() }}
+        run: bash scripts/db_sync.sh push

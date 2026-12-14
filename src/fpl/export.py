@@ -86,15 +86,29 @@ def brief(ctx: Context) -> dict:
 
 def players_table(ctx: Context) -> list[dict]:
     t = ctx.table
-    cols = ["web_name", "team", "position", "now_cost", "status", "chance", "selected_by_percent", "xg90", "xa90",
-            "p60_recent", "xp_h", *[f"xp_gw{g}" for g in ctx.gws]]
+    cols = ["web_name", "team", "position", "now_cost", "status", "chance", "news", "selected_by_percent", "xg90",
+            "xa90", "p60_recent", "dc60", "bonus60", "xp_h", *[f"xp_gw{g}" for g in ctx.gws]]
     return [_rec({"id": int(pid), **r}) for pid, r in t[cols].iterrows()]
 
 
-def write_exports(ctx: Context, directory: Path | None = None) -> list[str]:
+def price_history(conn, season: str) -> dict:
+    """{player_id: [[ngày, giá, % sở hữu], ...]} từ snapshot hằng ngày."""
+    out: dict = {}
+    for pid, d, cost, sel in conn.execute(
+        "SELECT player_id, snapshot_date, now_cost, selected_by_percent FROM player_daily WHERE season = ? "
+        "ORDER BY snapshot_date", (season,)):
+        out.setdefault(str(pid), []).append([d, cost, sel])
+    return out
+
+
+def write_exports(ctx: Context, directory: Path | None = None, conn=None) -> list[str]:
     d = directory or EXPORT_DIR
     d.mkdir(parents=True, exist_ok=True)
     files = {"brief.json": brief(ctx), "players.json": players_table(ctx)}
+    if conn is not None:
+        files["price_history.json"] = price_history(conn, ctx.season)
     for name, data in files.items():
-        (d / name).write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        indent = None if name == "price_history.json" else 1
+        (d / name).write_text(json.dumps(data, ensure_ascii=False, indent=indent, separators=None if indent else (",", ":")),
+                              encoding="utf-8")
     return list(files)

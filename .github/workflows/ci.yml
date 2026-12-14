@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches-ignore: [data]
+    branches-ignore: [data, claude/outbox]
   pull_request:
 
 permissions:

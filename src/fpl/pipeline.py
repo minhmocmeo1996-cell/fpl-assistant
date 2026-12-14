@@ -9,7 +9,7 @@ from datetime import datetime
 
 import pandas as pd
 
-from . import db
+from . import claude_queue, db
 from .client import FplClient
 from .config import Settings
 from .ingest.bootstrap import season_from_bootstrap
@@ -192,10 +192,13 @@ def run_daily_pipeline(client: FplClient, conn: sqlite3.Connection, settings: Se
     if ctx is None:
         return out
     out["predictions"] = save_predictions(conn, ctx)
-    out["exports"] = export.write_exports(ctx)
+    out["exports"] = export.write_exports(ctx, conn=conn)
 
-    for gw in review_gws(conn, ctx.season, done):
+    reviewed = review_gws(conn, ctx.season, done)
+    for gw in reviewed:
         enqueue(conn, f"review:{ctx.season}:{gw}", report.review(conn, ctx, gw))
+    out["claude_tasks"] = claude_queue.schedule_tasks(conn, ctx, now, reviewed)
+    claude_queue.write_queue(conn, now, export.EXPORT_DIR)
     enqueue(conn, f"digest:{now.date().isoformat()}", report.digest(conn, ctx))
     lo, hi = settings.alerts.get("bulletin_window_h", [12, 40])
     h = hours_until(ctx.deadline, now)
@@ -219,9 +222,12 @@ def run_tick(client: FplClient, conn: sqlite3.Connection, settings: Settings, tg
 
     if done:
         save_predictions(conn, ctx)
-        export.write_exports(ctx)
-        for gw in review_gws(conn, ctx.season, done):
+        export.write_exports(ctx, conn=conn)
+        reviewed = review_gws(conn, ctx.season, done)
+        for gw in reviewed:
             enqueue(conn, f"review:{ctx.season}:{gw}", report.review(conn, ctx, gw))
+        out["claude_tasks"] = claude_queue.schedule_tasks(conn, ctx, now, reviewed)
+    claude_queue.write_queue(conn, now, export.EXPORT_DIR)
 
     if ctx.squad:
         mine = set(ctx.squad.players)

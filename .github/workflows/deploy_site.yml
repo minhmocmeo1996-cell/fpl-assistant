@@ -1,0 +1,51 @@
+name: Deploy dashboard
+
+on:
+  workflow_run:
+    workflows: ["Daily snapshot"]
+    types: [completed]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-site
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    env:
+      HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q pyyaml
+      - name: Lấy exports từ nhánh data
+        run: bash scripts/db_sync.sh pull
+      - name: Build dist/
+        run: python scripts/build_site.py
+      - name: Chưa có secret Cloudflare
+        if: env.HAS_CF != 'true'
+        run: echo "::notice::Thiếu CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID, bỏ qua bước deploy."
+      - name: Tạo project Pages (lần đầu)
+        if: env.HAS_CF == 'true'
+        continue-on-error: true
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages project create fpl-assistant --production-branch=main
+      - name: Deploy lên Cloudflare Pages
+        if: env.HAS_CF == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=fpl-assistant --branch=main

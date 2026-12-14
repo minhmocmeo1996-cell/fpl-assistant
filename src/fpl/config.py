@@ -30,6 +30,7 @@ class Settings:
     model: dict = field(default_factory=dict)
     optimizer: dict = field(default_factory=dict)
     alerts: dict = field(default_factory=dict)
+    dashboard: dict = field(default_factory=dict)
     scoring: dict = field(default_factory=dict)
     watchlist: list = field(default_factory=list)
 
@@ -54,6 +55,7 @@ def load_settings(path: Path | None = None) -> Settings:
         model=raw.get("model") or {},
         optimizer=raw.get("optimizer") or {},
         alerts=raw.get("alerts") or {},
+        dashboard=raw.get("dashboard") or {},
         scoring=_load_yaml(path.parent / "scoring_rules.yaml"),
         watchlist=(_load_yaml(path.parent / "watchlist.yaml").get("players") or []),
     )
