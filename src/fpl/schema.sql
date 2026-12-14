@@ -290,6 +290,37 @@ CREATE TABLE IF NOT EXISTS my_transfers (
   PRIMARY KEY (season, manager_id, time, element_in, element_out)
 );
 
+-- Thay đổi status/news của cầu thủ (ghi mỗi lần tick, chỉ khi có thay đổi).
+CREATE TABLE IF NOT EXISTS player_status_log (
+  season TEXT NOT NULL,
+  player_id INTEGER NOT NULL,
+  captured_at TEXT NOT NULL,
+  status TEXT,
+  chance_of_playing_next_round INTEGER,
+  news TEXT,
+  PRIMARY KEY (season, player_id, captured_at)
+);
+
+-- Dự đoán xP mới nhất trước deadline cho từng GW (để so với điểm thật sau vòng).
+CREATE TABLE IF NOT EXISTS model_xp (
+  season TEXT NOT NULL,
+  gw INTEGER NOT NULL,
+  player_id INTEGER NOT NULL,
+  xp REAL,
+  p60 REAL,
+  created_at TEXT,
+  PRIMARY KEY (season, gw, player_id)
+);
+
+-- Hàng đợi tin Telegram: tạo ra bởi các job, gửi khi không ở giờ yên lặng (trừ priority = 1).
+CREATE TABLE IF NOT EXISTS alert_outbox (
+  key TEXT PRIMARY KEY,
+  created_at TEXT,
+  priority INTEGER DEFAULT 0,
+  text TEXT,
+  sent_at TEXT
+);
+
 -- ---------- Vận hành ----------
 CREATE TABLE IF NOT EXISTS job_state (
   job TEXT NOT NULL,

@@ -9,3 +9,43 @@ http:
   max_retries: 5
   backoff_base_s: 2        # 2s, 4s, 8s, ...
   updating_backoff_s: 60   # FPL trả 503 "The game is being updated" thì đợi lâu hơn
+
+# ---------- B4: FDR + xP ----------
+model:
+  horizon_gws: 5
+  horizon_weights: [1.0, 0.9, 0.8, 0.7, 0.6]
+  team_form_matches: 8        # số trận gần nhất để tính sức mạnh công/thủ
+  team_half_life: 4           # trận cách đây 4 trận có trọng số 0.5
+  team_prior_matches: 4       # co về mức trung bình giải khi ít dữ liệu
+  player_prior_minutes: 450   # co chỉ số per-90 của cầu thủ về mức trung bình theo vị trí
+  player_half_life_matches: 6
+  minutes_window: 5           # số trận gần nhất để ước lượng xác suất ra sân
+  # Trộn FDR: phần tự tính = start + step × (GW hiện tại − from_gw), tối đa max
+  fdr_custom_weight:
+    start: 0.5
+    step: 0.03
+    max: 0.8
+    from_gw: 15
+  # Đội đá cúp châu Âu mùa này (short_name). Giảm nhẹ xác suất đá chính do xoay tua. Bạn có thể sửa.
+  europe_teams: []
+  europe_rotation_factor: 0.93
+
+# ---------- B5: Optimizer ----------
+optimizer:
+  hit_threshold: 6            # chỉ gợi ý hit -4 khi xP 5 GW tăng thêm > 6 cho mỗi hit
+  roll_threshold: 1.5         # lợi ích 1 transfer < 1.5 xP thì gợi ý giữ FT
+  candidates_per_position: 20
+  free_transfers_override: null   # điền số nếu hệ thống tính sai số FT
+  max_free_transfers: 5
+  chip_thresholds:            # mức tối thiểu để BA "nên dùng" chip
+    bboost: 10                # tổng xP 4 dự bị
+    3xc: 9                    # xP captain
+    freehit: 12               # xP tăng thêm trong GW đó
+    wildcard: 15              # xP 5 GW tăng thêm
+
+# ---------- B6: Cảnh báo ----------
+alerts:
+  quiet_hours: [23, 7]        # giờ VN, không gửi trong khoảng này (trừ cảnh báo deadline)
+  deadline_alert_window_h: [1, 3]
+  bulletin_window_h: [12, 40] # bản tin dạng mẫu gửi khi deadline còn trong khoảng này (lúc chạy daily)
+  price_trend_threshold: 0.03 # net transfers vòng này / số người sở hữu

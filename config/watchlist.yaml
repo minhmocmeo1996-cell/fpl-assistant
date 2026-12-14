@@ -1,0 +1,5 @@
+# Cầu thủ bạn muốn theo dõi giá/chấn thương dù không có trong đội.
+# Ghi web_name đúng như trên FPL (vd "Saka", "M.Salah") hoặc id số.
+players:
+  - Saka
+  - Palmer

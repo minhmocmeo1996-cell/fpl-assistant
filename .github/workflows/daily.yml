@@ -24,6 +24,8 @@ jobs:
     timeout-minutes: 30
     env:
       FPL_MANAGER_ID: ${{ secrets.FPL_MANAGER_ID }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -34,10 +36,11 @@ jobs:
       - run: pip install -e .
       - name: Tải DB
         run: bash scripts/db_sync.sh pull
-      - name: Snapshot hằng ngày
+      - name: Ingest lại element-summary (chỉ khi chạy tay có chọn)
+        if: ${{ inputs.force_gw }}
+        run: python -m fpl gw --force
+      - name: Snapshot + mô hình + tin tổng hợp/bản tin + export
         run: python -m fpl daily
-      - name: Ingest GW mới xong (nếu có)
-        run: python -m fpl gw ${{ inputs.force_gw && '--force' || '' }}
       # Lưu cả khi bước gw lỗi để không mất snapshot hằng ngày (mỗi bước đã commit riêng).
       - name: Lưu DB
         if: ${{ !cancelled() }}

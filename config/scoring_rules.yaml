@@ -1,0 +1,30 @@
+# Luật tính điểm FPL 2026/27. Đã đối chiếu với phần diễn giải điểm (explain) của event/live GW1–14.
+# GKP ghi bàn chưa xuất hiện trong dữ liệu; để 10 theo luật mùa trước.
+
+appearance:
+  under_60: 1
+  over_60: 2
+assist: 3
+goal:
+  GKP: 10
+  DEF: 6
+  MID: 5
+  FWD: 4
+clean_sheet:          # chỉ tính khi đá ≥ 60'
+  GKP: 4
+  DEF: 4
+  MID: 1
+  FWD: 0
+goals_conceded_per_2: # mỗi 2 bàn thủng lưới
+  GKP: -1
+  DEF: -1
+saves_per_3: 1        # thủ môn, mỗi 3 pha cứu thua
+defensive_contribution:
+  points: 2
+  threshold:          # DEF: CBIT, MID/FWD: CBIRT
+    GKP: 999
+    DEF: 10
+    MID: 12
+    FWD: 12
+yellow_card: -1
+red_card: -3

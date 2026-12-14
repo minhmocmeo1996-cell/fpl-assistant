@@ -35,6 +35,9 @@ def next_gw(boot: dict) -> int | None:
 
 def ingest_bootstrap(conn: sqlite3.Connection, boot: dict, snapshot_date: str, captured_at: str) -> str:
     season = season_from_bootstrap(boot)
+    if boot.get("total_players"):
+        conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
+                     (f"total_players:{season}", str(boot["total_players"])))
     positions = {et["id"]: et["singular_name_short"] for et in boot["element_types"]}
     gw_now = current_gw(boot)
 

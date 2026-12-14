@@ -27,6 +27,11 @@ class Settings:
     db_path: Path = ROOT / "data" / "fpl.sqlite"
     http: HttpSettings = field(default_factory=HttpSettings)
     manager_id: int | None = None
+    model: dict = field(default_factory=dict)
+    optimizer: dict = field(default_factory=dict)
+    alerts: dict = field(default_factory=dict)
+    scoring: dict = field(default_factory=dict)
+    watchlist: list = field(default_factory=list)
 
 
 def load_settings(path: Path | None = None) -> Settings:
@@ -46,4 +51,15 @@ def load_settings(path: Path | None = None) -> Settings:
         db_path=db_path,
         http=HttpSettings(**(raw.get("http") or {})),
         manager_id=manager_id,
+        model=raw.get("model") or {},
+        optimizer=raw.get("optimizer") or {},
+        alerts=raw.get("alerts") or {},
+        scoring=_load_yaml(path.parent / "scoring_rules.yaml"),
+        watchlist=(_load_yaml(path.parent / "watchlist.yaml").get("players") or []),
     )
+
+
+def _load_yaml(path: Path) -> dict:
+    if not path.exists():
+        return {}
+    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}

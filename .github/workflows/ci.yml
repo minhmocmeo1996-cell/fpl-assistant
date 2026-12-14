@@ -38,12 +38,17 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
       - run: pip install -e .
-      - name: Snapshot hằng ngày
+      # Không có TELEGRAM_* ở đây: tin nhắn chỉ in ra log, không gửi.
+      - name: Daily (ingest + backfill lần đầu + mô hình + tin + export)
         run: python -m fpl daily
-      - name: Ingest GW (lần đầu = backfill)
-        run: python -m fpl gw
       - name: Chạy lại daily (kiểm tra idempotent)
         run: python -m fpl daily
+      - name: Tick
+        run: python -m fpl tick
+      - name: Backtest xP
+        run: python -m fpl backtest
+      - name: Bản tin GW tới
+        run: python -m fpl plan
       - name: Thống kê DB
         run: |
           python -m fpl status | tee status.json

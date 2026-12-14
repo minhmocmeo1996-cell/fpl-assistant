@@ -1,0 +1,38 @@
+name: Tick
+
+on:
+  schedule:
+    # Mỗi 2 giờ (phút 45 để tránh trùng giờ cao điểm của GitHub và trùng daily.yml)
+    - cron: "45 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fpl-db
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      FPL_MANAGER_ID: ${{ secrets.FPL_MANAGER_ID }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e .
+      - name: Tải DB
+        run: bash scripts/db_sync.sh pull
+      - name: Tick (chấn thương, GW mới xong, cảnh báo deadline)
+        run: python -m fpl tick
+      - name: Lưu DB
+        if: ${{ !cancelled() }}
+        run: bash scripts/db_sync.sh push

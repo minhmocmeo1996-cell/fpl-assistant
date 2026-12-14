@@ -4,3 +4,5 @@ __pycache__/
 *.sqlite
 *.db
 .env
+data/
+exports/
