@@ -2,10 +2,6 @@ name: B0 smoke test
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - "scripts/smoke_test.py"
-      - ".github/workflows/b0_smoke.yml"
 
 permissions:
   contents: read

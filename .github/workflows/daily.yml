@@ -1,0 +1,56 @@
+name: Daily snapshot
+
+on:
+  schedule:
+    # 02:15 UTC = 09:15 giờ VN, sau giờ FPL đổi giá (~01:30 giờ UK) cả mùa đông lẫn mùa hè.
+    - cron: "15 2 * * *"
+  workflow_dispatch:
+    inputs:
+      force_gw:
+        description: "Chạy lại element-summary dù không có GW mới"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fpl-db
+  cancel-in-progress: false
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      FPL_MANAGER_ID: ${{ secrets.FPL_MANAGER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e .
+      - name: Tải DB
+        run: bash scripts/db_sync.sh pull
+      - name: Snapshot hằng ngày
+        run: python -m fpl daily
+      - name: Ingest GW mới xong (nếu có)
+        run: python -m fpl gw ${{ inputs.force_gw && '--force' || '' }}
+      # Lưu cả khi bước gw lỗi để không mất snapshot hằng ngày (mỗi bước đã commit riêng).
+      - name: Lưu DB
+        if: ${{ !cancelled() }}
+        run: bash scripts/db_sync.sh push
+      - name: Sao lưu 7 ngày
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: fpl-db-${{ github.run_id }}
+          path: data/fpl.sqlite
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Thống kê
+        if: ${{ !cancelled() }}
+        run: |
+          { echo '```json'; python -m fpl status; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

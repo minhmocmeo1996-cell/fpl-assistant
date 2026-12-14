@@ -1,0 +1,11 @@
+# Cấu hình chung. Các bước sau (B4–B6) sẽ bổ sung trọng số xP, ngưỡng cảnh báo, giờ yên lặng.
+
+timezone: Asia/Ho_Chi_Minh
+db_path: data/fpl.sqlite
+
+http:
+  min_interval_s: 0.15     # khoảng cách tối thiểu giữa 2 request tới FPL
+  timeout_s: 30
+  max_retries: 5
+  backoff_base_s: 2        # 2s, 4s, 8s, ...
+  updating_backoff_s: 60   # FPL trả 503 "The game is being updated" thì đợi lâu hơn
